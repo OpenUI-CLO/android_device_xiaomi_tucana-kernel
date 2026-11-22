@@ -7,6 +7,9 @@ ifneq ($(TARGET_KERNEL_SOURCE),)
 
 KERNEL_CLANG := $(abspath prebuilts/clang/host/linux-x86/clang-r522817/bin)
 KERNEL_MAKE := $(abspath prebuilts/build-tools/linux-x86/bin/make)
+# ninja no reparte trabajos al make del kernel: sin -j compila de uno en uno. 8 por defecto (WSL con 12
+# procesadores y 22 GB); se puede cambiar con KERNEL_JOBS en el BoardConfig.
+KERNEL_JOBS ?= 8
 KERNEL_SRC := $(abspath $(TARGET_KERNEL_SOURCE))
 KERNEL_OUT_ABS := $(abspath $(KERNEL_OUT))
 KERNEL_BASE_CONFIG := $(firstword $(TARGET_KERNEL_CONFIG))
@@ -36,10 +39,10 @@ $(KERNEL_CONFIG_FILE): $(addprefix $(TARGET_KERNEL_SOURCE)/arch/arm64/configs/,$
 # evaluar este find cuando cambian los directorios, asi un cambio en el arbol del kernel entra en m.
 KERNEL_SRC_FILES := $(shell find $(TARGET_KERNEL_SOURCE) -name .git -prune -o -type f \( -name '*.[chS]' -o -name 'Kconfig*' -o -name 'Makefile*' -o -name 'Kbuild*' -o -name '*.dts' -o -name '*.dtsi' -o -name '*.config' -o -name '*_defconfig' \) -print)
 $(KERNEL_IMAGE): $(KERNEL_CONFIG_FILE) $(KERNEL_TOOL_DEPS) $(KERNEL_SRC_FILES)
-	$(KERNEL_ENV) $(KERNEL_MAKE) $(KERNEL_MAKE_FLAGS) Image.gz dtbs modules
+	$(KERNEL_ENV) $(KERNEL_MAKE) -j$(KERNEL_JOBS) $(KERNEL_MAKE_FLAGS) Image.gz dtbs modules
 	rm -rf $(KERNEL_OUT)/modules_stage $(KERNEL_MODULES_OUT)
 	mkdir -p $(KERNEL_OUT)/modules_stage $(KERNEL_MODULES_OUT)
-	$(KERNEL_ENV) $(KERNEL_MAKE) $(KERNEL_MAKE_FLAGS) INSTALL_MOD_PATH=$(KERNEL_OUT_ABS)/modules_stage INSTALL_MOD_STRIP=1 modules_install
+	$(KERNEL_ENV) $(KERNEL_MAKE) -j$(KERNEL_JOBS) $(KERNEL_MAKE_FLAGS) INSTALL_MOD_PATH=$(KERNEL_OUT_ABS)/modules_stage INSTALL_MOD_STRIP=1 modules_install
 	find $(KERNEL_OUT)/modules_stage -name '*.ko' -exec cp {} $(KERNEL_MODULES_OUT)/ \;
 
 # Los .ko los firma modules_install (strip y despues firma); el build no les hace strip (kernel-board.mk).
