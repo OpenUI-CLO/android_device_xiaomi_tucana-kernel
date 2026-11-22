@@ -32,9 +32,10 @@ $(KERNEL_CONFIG_FILE): $(addprefix $(TARGET_KERNEL_SOURCE)/arch/arm64/configs/,$
 	$(if $(KERNEL_FRAGMENTS),$(KERNEL_ENV) ARCH=arm64 $(KERNEL_SRC)/scripts/kconfig/merge_config.sh -m -O $(KERNEL_OUT_ABS) $(KERNEL_OUT_ABS)/.config $(KERNEL_FRAGMENTS))
 	$(KERNEL_ENV) $(KERNEL_MAKE) $(KERNEL_MAKE_FLAGS) olddefconfig
 
-# Siempre se llama al make del kernel (es incremental); asi un cambio en el arbol del kernel entra en m.
-.PHONY: openui-kernel-force
-$(KERNEL_IMAGE): $(KERNEL_CONFIG_FILE) $(KERNEL_TOOL_DEPS) openui-kernel-force
+# A16 no deja que un fichero real dependa de un PHONY: se depende de los fuentes del kernel. kati vuelve a
+# evaluar este find cuando cambian los directorios, asi un cambio en el arbol del kernel entra en m.
+KERNEL_SRC_FILES := $(shell find $(TARGET_KERNEL_SOURCE) -name .git -prune -o -type f \( -name '*.[chS]' -o -name 'Kconfig*' -o -name 'Makefile*' -o -name 'Kbuild*' -o -name '*.dts' -o -name '*.dtsi' -o -name '*.config' -o -name '*_defconfig' \) -print)
+$(KERNEL_IMAGE): $(KERNEL_CONFIG_FILE) $(KERNEL_TOOL_DEPS) $(KERNEL_SRC_FILES)
 	$(KERNEL_ENV) $(KERNEL_MAKE) $(KERNEL_MAKE_FLAGS) Image.gz dtbs modules
 	rm -rf $(KERNEL_OUT)/modules_stage $(KERNEL_MODULES_OUT)
 	mkdir -p $(KERNEL_OUT)/modules_stage $(KERNEL_MODULES_OUT)
