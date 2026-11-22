@@ -43,7 +43,8 @@ $(KERNEL_IMAGE): $(KERNEL_CONFIG_FILE) $(KERNEL_TOOL_DEPS) $(KERNEL_SRC_FILES)
 	rm -rf $(KERNEL_OUT)/modules_stage $(KERNEL_MODULES_OUT)
 	mkdir -p $(KERNEL_OUT)/modules_stage $(KERNEL_MODULES_OUT)
 	$(KERNEL_ENV) $(KERNEL_MAKE) -j$(KERNEL_JOBS) $(KERNEL_MAKE_FLAGS) INSTALL_MOD_PATH=$(KERNEL_OUT_ABS)/modules_stage INSTALL_MOD_STRIP=1 modules_install
-	find $(KERNEL_OUT)/modules_stage -name '*.ko' -exec cp {} $(KERNEL_MODULES_OUT)/ \;
+	# Sin '\;': kati y ninja se comen la barra. Con '+' no hace falta escapar nada.
+	find $(KERNEL_OUT)/modules_stage -name '*.ko' -exec cp -t $(KERNEL_MODULES_OUT) {} +
 
 # Los .ko los firma modules_install (strip y despues firma); el build no les hace strip (kernel-board.mk).
 $(addprefix $(KERNEL_MODULES_OUT)/,$(TARGET_KERNEL_MODULES)): $(KERNEL_IMAGE)
