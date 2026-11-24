@@ -71,10 +71,24 @@ $(addprefix $(KERNEL_MODULES_OUT)/,$(TARGET_KERNEL_MODULES)): $(KERNEL_IMAGE)
 $(INSTALLED_KERNEL_TARGET): $(KERNEL_IMAGE)
 	$(copy-file-to-target)
 
+# K2 (docs/vendor-android16.md): el dtb de CLO lleva en /firmware/android/fstab el fstab de primera etapa
+# de la MIUI (solo vendor). El init de Android 16 lo usaria en vez del fstab del ramdisk y /system no
+# montaria; en recovery, duplicaria /vendor. init descarta el nodo si su status no es "ok"
+# (IsDtFstabCompatible): se le pone status = "disabled" con una overlay al copiar cada dtb a dtb.img, y
+# el build falla si fdtget no lo lee. El arbol del kernel no cambia: la MIUI (T1) necesita ese fstab. La
+# dtbo de stock no nombra /firmware, asi que el ABL no lo deshace al aplicarla.
+KERNEL_K2_DTS := device/xiaomi/tucana-kernel/dts/fstab-disabled.dts
+KERNEL_K2_OUT := $(PRODUCT_OUT)/obj/KERNEL_DTB
+KERNEL_K2_TOOLS := $(addprefix $(HOST_OUT_EXECUTABLES)/,dtc fdtoverlay fdtget)
+
 ifdef INSTALLED_DTBIMAGE_TARGET
 ifndef BOARD_PREBUILT_DTBIMAGE_DIR
-$(INSTALLED_DTBIMAGE_TARGET): $(KERNEL_IMAGE)
-	cat $(addprefix $(KERNEL_OUT)/arch/arm64/boot/dts/,$(TARGET_KERNEL_DTB)) > $@
+$(INSTALLED_DTBIMAGE_TARGET): $(KERNEL_IMAGE) $(KERNEL_K2_DTS) $(KERNEL_K2_TOOLS)
+	rm -rf $(KERNEL_K2_OUT)
+	mkdir -p $(KERNEL_K2_OUT)
+	$(HOST_OUT_EXECUTABLES)/dtc -I dts -O dtb -o $(KERNEL_K2_OUT)/fstab-disabled.dtbo $(KERNEL_K2_DTS)
+	$(foreach d,$(TARGET_KERNEL_DTB),$(HOST_OUT_EXECUTABLES)/fdtoverlay -i $(KERNEL_OUT)/arch/arm64/boot/dts/$(d) -o $(KERNEL_K2_OUT)/$(notdir $(d)) $(KERNEL_K2_OUT)/fstab-disabled.dtbo && test "$$($(HOST_OUT_EXECUTABLES)/fdtget -t s $(KERNEL_K2_OUT)/$(notdir $(d)) /firmware/android/fstab status)" = disabled &&) true
+	cat $(addprefix $(KERNEL_K2_OUT)/,$(notdir $(TARGET_KERNEL_DTB))) > $@
 endif
 endif
 

@@ -1,0 +1,14 @@
+// OpenUI, K2 (docs/vendor-android16.md): overlay que build/tasks/kernel.mk aplica a cada dtb de dtb.img.
+// Deja sin efecto el fstab de primera etapa del dtb de CLO (el de la MIUI, solo vendor): el init de
+// Android 16 descarta /firmware/android/fstab si su status no es "ok" y usa el fstab del ramdisk.
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/firmware/android/fstab";
+		__overlay__ {
+			status = "disabled";
+		};
+	};
+};
