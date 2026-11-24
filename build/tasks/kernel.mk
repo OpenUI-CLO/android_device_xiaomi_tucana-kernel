@@ -38,7 +38,24 @@ $(KERNEL_CONFIG_FILE): $(addprefix $(TARGET_KERNEL_SOURCE)/arch/arm64/configs/,$
 # A16 no deja que un fichero real dependa de un PHONY: se depende de los fuentes del kernel. kati vuelve a
 # evaluar este find cuando cambian los directorios, asi un cambio en el arbol del kernel entra en m.
 KERNEL_SRC_FILES := $(shell find $(TARGET_KERNEL_SOURCE) -name .git -prune -o -type f \( -name '*.[chS]' -o -name 'Kconfig*' -o -name 'Makefile*' -o -name 'Kbuild*' -o -name '*.dts' -o -name '*.dtsi' -o -name '*.config' -o -name '*_defconfig' \) -print)
-$(KERNEL_IMAGE): $(KERNEL_CONFIG_FILE) $(KERNEL_TOOL_DEPS) $(KERNEL_SRC_FILES)
+# Cabeceras UAPI del kernel para userspace: headers_install las deja en $(KERNEL_OUT)/usr/include, que los
+# Android.mk de LA.UM (media, display, audio...) ponen con -I y de la que dependen como
+# $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr. Sin ellas se compila contra las de bionic, que no llevan
+# las extensiones de Qualcomm (V4L2_MPEG_VIDC_*, msm_*). El kernel depende del sello para que nunca haya
+# dos make a la vez sobre el mismo O=.
+# asm/ y asm-generic/ se quitan: son las de arm64, y este directorio va con -I por delante de las de bionic
+# tambien al compilar para 32 bits (asm/unistd.h daria los numeros de llamada de arm64) y sus tipos chocan
+# con los de bionic (struct sigaction). Las cabeceras de arquitectura las pone bionic, por arquitectura.
+KERNEL_HEADERS_STAMP := $(KERNEL_OUT)/.headers_install.stamp
+KERNEL_UAPI_FILES := $(filter $(TARGET_KERNEL_SOURCE)/include/uapi/% $(TARGET_KERNEL_SOURCE)/arch/arm64/include/uapi/%,$(KERNEL_SRC_FILES))
+$(KERNEL_HEADERS_STAMP): $(KERNEL_CONFIG_FILE) $(KERNEL_UAPI_FILES)
+	$(KERNEL_ENV) $(KERNEL_MAKE) -j$(KERNEL_JOBS) $(KERNEL_MAKE_FLAGS) headers_install
+	rm -rf $(KERNEL_OUT)/usr/include/asm $(KERNEL_OUT)/usr/include/asm-generic
+	touch $@
+
+$(KERNEL_OUT)/usr: $(KERNEL_HEADERS_STAMP)
+
+$(KERNEL_IMAGE): $(KERNEL_CONFIG_FILE) $(KERNEL_TOOL_DEPS) $(KERNEL_SRC_FILES) $(KERNEL_HEADERS_STAMP)
 	$(KERNEL_ENV) $(KERNEL_MAKE) -j$(KERNEL_JOBS) $(KERNEL_MAKE_FLAGS) Image.gz dtbs modules
 	rm -rf $(KERNEL_OUT)/modules_stage $(KERNEL_MODULES_OUT)
 	mkdir -p $(KERNEL_OUT)/modules_stage $(KERNEL_MODULES_OUT)
@@ -62,6 +79,9 @@ endif
 
 .PHONY: kernel
 kernel: $(INSTALLED_KERNEL_TARGET)
+
+.PHONY: kernel-headers
+kernel-headers: $(KERNEL_HEADERS_STAMP)
 
 endif
 endif
