@@ -50,7 +50,8 @@ KERNEL_HEADERS_STAMP := $(KERNEL_OUT)/.headers_install.stamp
 KERNEL_UAPI_FILES := $(filter $(TARGET_KERNEL_SOURCE)/include/uapi/% $(TARGET_KERNEL_SOURCE)/arch/arm64/include/uapi/%,$(KERNEL_SRC_FILES))
 $(KERNEL_HEADERS_STAMP): $(KERNEL_CONFIG_FILE) $(KERNEL_UAPI_FILES)
 	$(KERNEL_ENV) $(KERNEL_MAKE) -j$(KERNEL_JOBS) $(KERNEL_MAKE_FLAGS) headers_install
-	rm -rf $(KERNEL_OUT)/usr/include/asm $(KERNEL_OUT)/usr/include/asm-generic
+	rm -rf $(KERNEL_OUT)/usr/include/asm
+	rm -f $(addprefix $(KERNEL_OUT)/usr/include/asm-generic/,signal.h signal-defs.h siginfo.h)
 	touch $@
 
 $(KERNEL_OUT)/usr: $(KERNEL_HEADERS_STAMP)
