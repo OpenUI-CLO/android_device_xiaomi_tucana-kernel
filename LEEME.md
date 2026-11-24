@@ -8,6 +8,9 @@ el build (`device/*/*/build/tasks/*.mk`). `m kernel` compila solo el kernel.
 `m kernel-headers` instala las cabeceras UAPI en `obj/KERNEL_OBJ/usr/include` (`headers_install`), antes de
 compilar el kernel; de ellas dependen los Android.mk de LA.UM.
 
-Pendiente: dtbo desde nuestras overlays, `qti_kernel_headers` (la biblioteca de cabeceras de Soong), K2 en el dtb
-y ccache.
+`qti_kernel_headers` (la biblioteca de cabeceras de Soong) la da el propio kernel desde su `Android.bp`
+(kernel `4aa7ec7c7`). El commit `6ab3b94` de este repo cita ese commit del kernel como `6b5fe51e3`; el
+correcto es `4aa7ec7c7`.
+
+Pendiente: dtbo desde nuestras overlays, K2 en el dtb y ccache.
 sign-file enlaza con el libcrypto del sistema (Ubuntu).
