@@ -1,7 +1,8 @@
 # OpenUI (DV16, 22-11-2026): compila el kernel de tucana dentro de m con la cadena LLVM completa
 # (LLVM=1 LLVM_IAS=1). El build de Android 16 prohibe gcc, clang, as, ld y ar en el PATH: todas las
-# herramientas van por ruta absoluta. LD tambien en la linea de make: Kbuild.include calcula ld-name
-# antes de que el Makefile ponga LD, y sin "lld" el enlace no recibe -O2.
+# herramientas van por ruta absoluta. LD tambien en la linea de make: con el Makefile de 16400, sin "lld"
+# en LD el enlace no recibia -O2; con el de lineage-20 hace falta igual, para la ruta absoluta.
+# Sin CLANG_TRIPLE: el Makefile de lineage-20 no lo usa (saca el --target de CROSS_COMPILE).
 ifeq ($(TARGET_DEVICE),tucana)
 ifneq ($(TARGET_KERNEL_SOURCE),)
 
@@ -17,10 +18,11 @@ KERNEL_FRAGMENTS := $(addprefix $(KERNEL_SRC)/arch/arm64/configs/,$(wordlist 2,9
 KERNEL_TOOL_DEPS := $(HOST_OUT_EXECUTABLES)/dtc $(HOST_OUT_EXECUTABLES)/ufdt_apply_overlay
 KERNEL_ENV := PATH=$(KERNEL_CLANG):$(abspath prebuilts/build-tools/linux-x86/bin):$$PATH
 KERNEL_MAKE_FLAGS := -C $(KERNEL_SRC) O=$(KERNEL_OUT_ABS) ARCH=arm64 \
-	CROSS_COMPILE=aarch64-linux-gnu- CLANG_TRIPLE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 \
+	CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 \
 	CC=$(KERNEL_CLANG)/clang LD=$(KERNEL_CLANG)/ld.lld AR=$(KERNEL_CLANG)/llvm-ar \
 	NM=$(KERNEL_CLANG)/llvm-nm OBJCOPY=$(KERNEL_CLANG)/llvm-objcopy \
 	OBJDUMP=$(KERNEL_CLANG)/llvm-objdump STRIP=$(KERNEL_CLANG)/llvm-strip \
+	READELF=$(KERNEL_CLANG)/llvm-readelf \
 	HOSTCC=$(KERNEL_CLANG)/clang HOSTCXX=$(KERNEL_CLANG)/clang++ HOSTLDFLAGS=-fuse-ld=lld \
 	DTC_EXT=$(abspath $(HOST_OUT_EXECUTABLES)/dtc) \
 	DTC_OVERLAY_TEST_EXT=$(abspath $(HOST_OUT_EXECUTABLES)/ufdt_apply_overlay) \
