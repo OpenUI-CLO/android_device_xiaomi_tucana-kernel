@@ -39,7 +39,8 @@ $(KERNEL_CONFIG_FILE): $(addprefix $(TARGET_KERNEL_SOURCE)/arch/arm64/configs/,$
 
 # A16 no deja que un fichero real dependa de un PHONY: se depende de los fuentes del kernel. kati vuelve a
 # evaluar este find cuando cambian los directorios, asi un cambio en el arbol del kernel entra en m.
-KERNEL_SRC_FILES := $(shell find $(TARGET_KERNEL_SOURCE) -name .git -prune -o -type f \( -name '*.[chS]' -o -name 'Kconfig*' -o -name 'Makefile*' -o -name 'Kbuild*' -o -name '*.dts' -o -name '*.dtsi' -o -name '*.config' -o -name '*_defconfig' \) -print)
+# '*.conf': los techpack eligen lo que compilan con ficheros asi (techpack/audio/config/sm6150auto.conf).
+KERNEL_SRC_FILES := $(shell find $(TARGET_KERNEL_SOURCE) -name .git -prune -o -type f \( -name '*.[chS]' -o -name 'Kconfig*' -o -name 'Makefile*' -o -name 'Kbuild*' -o -name '*.dts' -o -name '*.dtsi' -o -name '*.config' -o -name '*_defconfig' -o -name '*.conf' \) -print)
 # Cabeceras UAPI del kernel para userspace: headers_install las deja en $(KERNEL_OUT)/usr/include, que los
 # Android.mk de LA.UM (media, display, audio...) ponen con -I y de la que dependen como
 # $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr. Sin ellas se compila contra las de bionic, que no llevan
@@ -65,6 +66,10 @@ $(KERNEL_IMAGE): $(KERNEL_CONFIG_FILE) $(KERNEL_TOOL_DEPS) $(KERNEL_SRC_FILES) $
 	$(KERNEL_ENV) $(KERNEL_MAKE) -j$(KERNEL_JOBS) $(KERNEL_MAKE_FLAGS) INSTALL_MOD_PATH=$(KERNEL_OUT_ABS)/modules_stage INSTALL_MOD_STRIP=1 modules_install
 	# Sin '\;': kati y ninja se comen la barra. Con '+' no hace falta escapar nada.
 	find $(KERNEL_OUT)/modules_stage -name '*.ko' -exec cp -t $(KERNEL_MODULES_OUT) {} +
+	# Con MODULE_SIG_FORCE=y un .ko sin firma daria -ENOKEY en el telefono: que falle aqui, con su nombre.
+	# Va en esta receta y no en la de los .ko: 'm kernel' no depende de ellos, y esa regla no tiene
+	# objetivos mientras TARGET_KERNEL_MODULES este vacio.
+	for m in $(KERNEL_MODULES_OUT)/*.ko; do test -f "$$m" || continue; tail -c 28 "$$m" | grep -a -q 'Module signature appended' || { echo "kernel.mk: modulo sin firma: $$m" >&2; exit 1; }; done
 
 # Los .ko los firma modules_install (strip y despues firma); el build no les hace strip (kernel-board.mk).
 $(addprefix $(KERNEL_MODULES_OUT)/,$(TARGET_KERNEL_MODULES)): $(KERNEL_IMAGE)
