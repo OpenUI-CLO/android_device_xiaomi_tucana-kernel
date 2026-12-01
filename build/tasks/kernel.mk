@@ -64,15 +64,18 @@ $(KERNEL_IMAGE): $(KERNEL_CONFIG_FILE) $(KERNEL_TOOL_DEPS) $(KERNEL_SRC_FILES) $
 	rm -rf $(KERNEL_OUT)/modules_stage $(KERNEL_MODULES_OUT)
 	mkdir -p $(KERNEL_OUT)/modules_stage $(KERNEL_MODULES_OUT)
 	$(KERNEL_ENV) $(KERNEL_MAKE) -j$(KERNEL_JOBS) $(KERNEL_MAKE_FLAGS) INSTALL_MOD_PATH=$(KERNEL_OUT_ABS)/modules_stage INSTALL_MOD_STRIP=1 modules_install
+	# Si el cambio solo toca modulos, kbuild no reescribe Image.gz y quedaria mas vieja que sus fuentes:
+	# ninja repetiria esta receta en cada m ("Missing restat?"). El contenido no cambia.
+	# Va ANTES de copiar los .ko: su regla (mas abajo) no les cambia la fecha, asi que tienen que quedar
+	# mas nuevos que Image.gz o ninja los daria por viejos en cada m y reharia vendor.img siempre.
+	# Si la comprobacion de firma falla despues, ninja no apunta la receta como hecha y la repite.
+	touch $@
 	# Sin '\;': kati y ninja se comen la barra. Con '+' no hace falta escapar nada.
 	find $(KERNEL_OUT)/modules_stage -name '*.ko' -exec cp -t $(KERNEL_MODULES_OUT) {} +
 	# Con MODULE_SIG_FORCE=y un .ko sin firma daria -ENOKEY en el telefono: que falle aqui, con su nombre.
 	# Va en esta receta y no en la de los .ko: 'm kernel' no depende de ellos, y esa regla no tiene
 	# objetivos mientras TARGET_KERNEL_MODULES este vacio.
 	for m in $(KERNEL_MODULES_OUT)/*.ko; do test -f "$$m" || continue; tail -c 28 "$$m" | grep -a -q 'Module signature appended' || { echo "kernel.mk: modulo sin firma: $$m" >&2; exit 1; }; done
-	# Si el cambio solo toca modulos, kbuild no reescribe Image.gz y quedaria mas vieja que sus fuentes:
-	# ninja repetiria esta receta en cada m ("Missing restat?"). El contenido no cambia.
-	touch $@
 
 # Los .ko los firma modules_install (strip y despues firma); el build no les hace strip (kernel-board.mk).
 $(addprefix $(KERNEL_MODULES_OUT)/,$(TARGET_KERNEL_MODULES)): $(KERNEL_IMAGE)
