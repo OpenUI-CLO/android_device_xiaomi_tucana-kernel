@@ -70,6 +70,9 @@ $(KERNEL_IMAGE): $(KERNEL_CONFIG_FILE) $(KERNEL_TOOL_DEPS) $(KERNEL_SRC_FILES) $
 	# Va en esta receta y no en la de los .ko: 'm kernel' no depende de ellos, y esa regla no tiene
 	# objetivos mientras TARGET_KERNEL_MODULES este vacio.
 	for m in $(KERNEL_MODULES_OUT)/*.ko; do test -f "$$m" || continue; tail -c 28 "$$m" | grep -a -q 'Module signature appended' || { echo "kernel.mk: modulo sin firma: $$m" >&2; exit 1; }; done
+	# Si el cambio solo toca modulos, kbuild no reescribe Image.gz y quedaria mas vieja que sus fuentes:
+	# ninja repetiria esta receta en cada m ("Missing restat?"). El contenido no cambia.
+	touch $@
 
 # Los .ko los firma modules_install (strip y despues firma); el build no les hace strip (kernel-board.mk).
 $(addprefix $(KERNEL_MODULES_OUT)/,$(TARGET_KERNEL_MODULES)): $(KERNEL_IMAGE)
