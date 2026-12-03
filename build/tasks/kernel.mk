@@ -50,11 +50,24 @@ KERNEL_SRC_FILES := $(shell find $(TARGET_KERNEL_SOURCE) -name .git -prune -o -t
 # tambien al compilar para 32 bits (asm/unistd.h daria los numeros de llamada de arm64) y sus tipos chocan
 # con los de bionic (struct sigaction). Las cabeceras de arquitectura las pone bionic, por arquitectura.
 KERNEL_HEADERS_STAMP := $(KERNEL_OUT)/.headers_install.stamp
-KERNEL_UAPI_FILES := $(filter $(TARGET_KERNEL_SOURCE)/include/uapi/% $(TARGET_KERNEL_SOURCE)/arch/arm64/include/uapi/%,$(KERNEL_SRC_FILES))
+# OpenUI (h4-3b): the UAPI headers of techpack/audio (msm_audio_calibration.h, devdep_params.h,
+# voice_params.h...). headers_install runs "$(hdr-inst)=techpack" with no dst, so they land in
+# usr/audio/include/uapi/{linux,sound}, already stripped of __user; the audio HAL of CLO
+# (primary-hal/hal/Android.mk) looks for them with -I .../KERNEL_OBJ/usr/techpack/audio/include. A
+# relative symlink gives it that path: no copy to go stale and no change in the HAL or the kernel.
+KERNEL_UAPI_FILES := $(filter $(TARGET_KERNEL_SOURCE)/include/uapi/% $(TARGET_KERNEL_SOURCE)/arch/arm64/include/uapi/% $(TARGET_KERNEL_SOURCE)/techpack/audio/include/uapi/%,$(KERNEL_SRC_FILES))
 $(KERNEL_HEADERS_STAMP): $(KERNEL_CONFIG_FILE) $(KERNEL_UAPI_FILES)
 	$(KERNEL_ENV) $(KERNEL_MAKE) -j$(KERNEL_JOBS) $(KERNEL_MAKE_FLAGS) headers_install
 	rm -rf $(KERNEL_OUT)/usr/include/asm
 	rm -f $(addprefix $(KERNEL_OUT)/usr/include/asm-generic/,signal.h signal-defs.h siginfo.h)
+	# linux/swab.h de 4.14 llama a __arch_swab32(), que en arm de 32 bits define asm/swab.h como funcion
+	# inline; el asm/swab.h de bionic (el que queda al quitar asm/) solo deja el #define, y cualquier
+	# modulo de 32 bits que incluya <netinet/in.h> con estas cabeceras delante no compila. Sin el de
+	# 4.14 se usa el linux/swab.h de bionic, que va con __builtin_bswap y casa con su asm/.
+	rm -f $(KERNEL_OUT)/usr/include/linux/swab.h
+	test -f $(KERNEL_OUT)/usr/audio/include/uapi/sound/devdep_params.h
+	mkdir -p $(KERNEL_OUT)/usr/techpack/audio
+	ln -sfn ../../audio/include/uapi $(KERNEL_OUT)/usr/techpack/audio/include
 	touch $@
 
 $(KERNEL_OUT)/usr: $(KERNEL_HEADERS_STAMP)
