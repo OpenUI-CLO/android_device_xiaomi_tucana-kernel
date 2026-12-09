@@ -97,7 +97,7 @@ $(addprefix $(KERNEL_MODULES_OUT)/,$(TARGET_KERNEL_MODULES)): $(KERNEL_IMAGE)
 $(INSTALLED_KERNEL_TARGET): $(KERNEL_IMAGE)
 	$(copy-file-to-target)
 
-# K2 (docs/vendor-android16.md): el dtb de CLO lleva en /firmware/android/fstab el fstab de primera etapa
+# El dtb de CLO lleva en /firmware/android/fstab el fstab de primera etapa
 # de la MIUI (solo vendor). El init de Android 16 lo usaria en vez del fstab del ramdisk y /system no
 # montaria; en recovery, duplicaria /vendor. init descarta el nodo si su status no es "ok"
 # (IsDtFstabCompatible): se le pone status = "disabled" con una overlay al copiar cada dtb a dtb.img, y
