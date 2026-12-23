@@ -118,6 +118,19 @@ $(INSTALLED_DTBIMAGE_TARGET): $(KERNEL_IMAGE) $(KERNEL_K2_DTS) $(KERNEL_K2_TOOLS
 endif
 endif
 
+KERNEL_DTBO_OUT := $(PRODUCT_OUT)/obj/KERNEL_DTBO
+KERNEL_MKDTIMG := prebuilts/misc/linux-x86/libufdt/mkdtimg
+
+ifneq ($(TARGET_KERNEL_DTBO),)
+ifdef BOARD_PREBUILT_DTBOIMAGE
+$(BOARD_PREBUILT_DTBOIMAGE): $(KERNEL_IMAGE) $(INSTALLED_DTBIMAGE_TARGET) $(KERNEL_MKDTIMG) $(HOST_OUT_EXECUTABLES)/ufdt_apply_overlay
+	rm -rf $(KERNEL_DTBO_OUT)
+	mkdir -p $(KERNEL_DTBO_OUT)
+	$(foreach d,$(TARGET_KERNEL_DTBO),$(HOST_OUT_EXECUTABLES)/ufdt_apply_overlay $(KERNEL_K2_OUT)/$(notdir $(firstword $(TARGET_KERNEL_DTB))) $(KERNEL_OUT)/arch/arm64/boot/dts/$(d) $(KERNEL_DTBO_OUT)/test-$(notdir $(d)) &&) true
+	$(KERNEL_MKDTIMG) create $@ --page_size=$(BOARD_KERNEL_PAGESIZE) $(addprefix $(KERNEL_OUT)/arch/arm64/boot/dts/,$(TARGET_KERNEL_DTBO))
+endif
+endif
+
 .PHONY: kernel
 kernel: $(INSTALLED_KERNEL_TARGET)
 
