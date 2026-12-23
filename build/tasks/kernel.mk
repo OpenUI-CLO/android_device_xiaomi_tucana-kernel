@@ -7,6 +7,12 @@ ifeq ($(TARGET_DEVICE),tucana)
 ifneq ($(TARGET_KERNEL_SOURCE),)
 
 KERNEL_CLANG := $(abspath prebuilts/clang/host/linux-x86/clang-r522817/bin)
+KERNEL_CC := $(KERNEL_CLANG)/clang
+ifeq ($(USE_CCACHE),1)
+ifneq ($(CCACHE_EXEC),)
+KERNEL_CC := $(CCACHE_EXEC) $(KERNEL_CLANG)/clang
+endif
+endif
 KERNEL_MAKE := $(abspath prebuilts/build-tools/linux-x86/bin/make)
 # ninja no reparte trabajos al make del kernel: sin -j compila de uno en uno. 8 por defecto (WSL con 12
 # procesadores y 22 GB); se puede cambiar con KERNEL_JOBS en el BoardConfig.
@@ -19,7 +25,7 @@ KERNEL_TOOL_DEPS := $(HOST_OUT_EXECUTABLES)/dtc $(HOST_OUT_EXECUTABLES)/ufdt_app
 KERNEL_ENV := PATH=$(KERNEL_CLANG):$(abspath prebuilts/build-tools/linux-x86/bin):$$PATH
 KERNEL_MAKE_FLAGS := -C $(KERNEL_SRC) O=$(KERNEL_OUT_ABS) ARCH=arm64 \
 	CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 \
-	CC=$(KERNEL_CLANG)/clang LD=$(KERNEL_CLANG)/ld.lld AR=$(KERNEL_CLANG)/llvm-ar \
+	CC="$(KERNEL_CC)" LD=$(KERNEL_CLANG)/ld.lld AR=$(KERNEL_CLANG)/llvm-ar \
 	NM=$(KERNEL_CLANG)/llvm-nm OBJCOPY=$(KERNEL_CLANG)/llvm-objcopy \
 	OBJDUMP=$(KERNEL_CLANG)/llvm-objdump STRIP=$(KERNEL_CLANG)/llvm-strip \
 	READELF=$(KERNEL_CLANG)/llvm-readelf \
